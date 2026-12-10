@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Teamquiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+
+<script>
+/* =====================================================================
+   KONFIGURATION: hier alles anpassen
+   ===================================================================== */
+
+// Titel auf dem Startbildschirm
+const QUIZ_TITLE = "Das Fachhaus-Quiz";
+
+// Zeiten (in Sekunden)
+const TOTAL_TIME_S    = 150;  // Gesamtzeit für alle Fragen (150 s = 2:30)
+const FINAL_PHASE_S   = 30;   // ab dieser Restzeit rückt der Countdown gross in die Mitte
+const FEEDBACK_TIME_S = 2.5;  // so lange wird «Richtig/Falsch» mit der richtigen Antwort gezeigt
+
+// Musik: Audiodatei im selben Ordner wie diese HTML-Datei, Lautstärke 0 bis 100
+const MUSIC_FILE   = "musik.mp3";
+const MUSIC_VOLUME = 80;
+
+// Runde zwei: Schokokuss-Schleuder
+const RESULT_TO_ROUND2_S = 15;            // so lange bleibt das Quiz-Ergebnis stehen, dann folgt Runde zwei
+const ROUND2_TIME_S      = 240;           // Zeit für Runde zwei (240 s = 4:00)
+const ROUND2_MUSIC_FILE  = "runde2.mp3";  // Lied für Runde zwei (im selben Ordner)
+const ROUND2_GIF         = "runde2.gif";     // Bild für Runde zwei (im selben Ordner)
+
+// Runde drei: Knobelspiele
+const ROUND2_TO_ROUND3_S = 15;            // so lange bleibt das Ende von Runde zwei stehen, dann folgt Runde drei
+const ROUND3_MUSIC_FILE  = "runde3.mp3";  // Lied für Runde drei (im selben Ordner)
+const ROUND3_GIF         = "runde3.gif";  // Bild für Runde drei (im selben Ordner)
+const MAX_PUZZLES        = 2;             // so viele Knobelspiele kann ein Team höchstens lösen
+
+// Gesamtzeit für alle drei Runden zusammen (900 s = 15 Minuten).
+// Läuft unsichtbar ab «Quiz starten» und wird erst in Runde drei als Restzeit angezeigt.
+const GAME_TOTAL_S = 900;
+
+// Punkte
+const POINTS_PER_CORRECT      = 1;   // Quiz: pro richtige Antwort
+const ROUND2_SECONDS_PER_POINT = 30; // Runde zwei: ein Punkt pro so viele Sekunden Restzeit (nur wenn alle einen Schokokuss haben)
+const POINTS_PER_CATCH        = 1;   // Runde zwei: pro gefangenen Schokokuss
+const POINTS_PER_PUZZLE       = 5;   // Runde drei: pro gelöstes Knobelspiel
+
+/* ---------------------------------------------------------------------
+   FRAGEN
+   Pro Frage:
+     question : Fragetext
+     answers  : genau vier Antwortoptionen, in dieser Reihenfolge:
+                [0] Rot/Dreieck, [1] Blau/Raute, [2] Gelb/Kreis, [3] Grün/Quadrat
+     correct  : Index der richtigen Antwort (0, 1, 2 oder 3)
+   Einfach Text ersetzen. Kommas zwischen den Einträgen nicht vergessen.
+   --------------------------------------------------------------------- */
+const QUESTIONS = [
+  // Hinweis: Fragen mit «ANPASSEN» brauchen eure echten Werte.
+  // Ersetzt dort die Antworten und setzt «correct» auf die richtige Position (0 bis 3).
+  // Fragen ohne Kommentar sind bereits geprüft und korrekt.
+
+  // ----- Standort und Zahlen -----
+  {
+    question: "Wie alt sind alle SAG-Mitarbeitenden am Standort zusammengerechnet?",
+    answers:  ["142 Jahre", "158 Jahre", "171 Jahre", "186 Jahre"],
+    correct:  1   // ANPASSEN
+  },
+  {
+    question: "Wie viele Dienstjahre bei der SAG bringen wir am Standort zusammen?",
+    answers:  ["9 Jahre", "14 Jahre", "21 Jahre", "27 Jahre"],
+    correct:  2   // ANPASSEN
+  },
+  {
+    question: "Wie viele Stellenprozente haben alle Mitarbeitenden am Standort zusammen?",
+    answers:  ["280 %", "320 %", "350 %", "400 %"],
+    correct:  2   // ANPASSEN
+  },
+  {
+    question: "Wie hoch ist die durchschnittliche Anwesenheitsquote der PvB-Teilnehmenden 2026 bis zum Stichtag?",
+    answers:  ["78 %", "84 %", "89 %", "93 %"],
+    correct:  2   // ANPASSEN
+  },
+  {
+    question: "Wie hoch ist die durchschnittliche Anwesenheitsquote über alle SAG-SEMO-Angebote 2026 bis zum Stichtag?",
+    answers:  ["81 %", "86 %", "90 %", "94 %"],
+    correct:  1   // ANPASSEN
+  },
+  {
+    question: "Wie viele Teilnehmende betreuen wir aktuell?",
+    answers:  ["18", "24", "31", "37"],
+    correct:  1   // ANPASSEN
+  },
+  {
+    question: "Wie viele Teilnehmendenplätze stehen am Standort maximal zur Verfügung?",
+    answers:  ["24", "30", "36", "42"],
+    correct:  2   // ANPASSEN
+  },
+
+  // ----- Abkürzungen -----
+  {
+    question: "Wofür steht SAG?",
+    answers:  ["Stiftung für Arbeit und Gesundheit", "Schweizerische Arbeitsgemeinschaft", "Soziale Arbeit und Gemeinschaft", "Stiftung für Ausbildung und Gewerbe"],
+    correct:  0   // ANPASSEN: richtige Bedeutung eintragen
+  },
+  {
+    question: "Wofür steht SEMO?",
+    answers:  ["Selbstständig mobil", "Motivationssemester", "Schulergänzendes Modul", "Semester für Orientierung"],
+    correct:  1
+  },
+  {
+    question: "Wofür steht PvB?",
+    answers:  ["Praktikum vor der Berufslehre", "Projekt für volle Beschäftigung", "Programm zur vorübergehenden Beschäftigung", "Plan für berufliche Vorbereitung"],
+    correct:  2
+  },
+
+  // ----- Bildungsräume -----
+  {
+    question: "Wie viele Buchstaben haben die vier Bildungsraumnamen Zürich, Uri, Wallis und Bern insgesamt?",
+    answers:  ["17", "18", "19", "21"],
+    correct:  2   // 6 + 3 + 6 + 4 = 19
+  },
+  {
+    question: "Welcher unserer vier Bildungsräume trägt den Namen des flächenmässig grössten Kantons?",
+    answers:  ["Zürich", "Uri", "Wallis", "Bern"],
+    correct:  3   // Bern ist nach Graubünden der zweitgrösste Kanton, aber der grösste dieser vier
+  },
+  {
+    question: "Wie viele Stühle stehen in Zürich, Uri, Wallis und Bern zusammen?",
+    answers:  ["28", "36", "44", "52"],
+    correct:  1   // ANPASSEN
+  },
+
+  // ----- Rund ums Büro -----
+  {
+    question: "Wie viele Treppenstufen liegen zwischen Haupteingang und unseren Räumlichkeiten?",
+    answers:  ["18", "26", "34", "42"],
+    correct:  1   // ANPASSEN
+  },
+  {
+    question: "Wie viele Tasten hat Robins Tastatur?",
+    answers:  ["78", "87", "105", "109"],
+    correct:  2   // ANPASSEN
+  },
+  {
+    question: "Wie lange benötigt die Kaffeemaschine für einen Espresso?",
+    answers:  ["18 Sekunden", "25 Sekunden", "32 Sekunden", "45 Sekunden"],
+    correct:  1   // ANPASSEN
+  },
+  {
+    question: "Wie viele Buchstaben ergeben alle Vornamen der Mitarbeitenden zusammen?",
+    answers:  ["16", "18", "21", "24"],
+    correct:  1   // ANPASSEN: Alain + Robin + Jael + Ushi = 18, falls es nur diese vier sind
+  },
+
+  // ----- Das Team -----
+  {
+    question: "Wie gross sind Alain, Robin, Jael und Ushi zusammen (cm)?",
+    answers:  ["668 cm", "691 cm", "714 cm", "738 cm"],
+    correct:  1   // ANPASSEN
+  },
+  {
+    question: "Wie viele Schritte benötigt Alain vom Arbeitsplatz zur Kaffeemaschine im Pausenraum?",
+    answers:  ["12", "19", "27", "35"],
+    correct:  1   // ANPASSEN
+  },
+  {
+    question: "Wie gross ist die gemeinsame Armspannweite von Alain, Robin, Jael und Ushi (cm)?",
+    answers:  ["662 cm", "688 cm", "710 cm", "735 cm"],
+    correct:  2   // ANPASSEN
+  },
+  {
+    question: "Wie viele Post-it-Zettel können Jael und Ushi in 30 Sekunden auf Robins Pullover kleben?",
+    answers:  ["23", "37", "52", "68"],
+    correct:  1   // ANPASSEN
+  },
+  {
+    question: "Wie weit kann Alain einen Papierflieger werfen (m)?",
+    answers:  ["4 m", "7 m", "11 m", "16 m"],
+    correct:  1   // ANPASSEN
+  },
+  {
+    question: "Wie lange können Alain und Robin einander in die Augen schauen, ohne zu lachen?",
+    answers:  ["8 Sekunden", "21 Sekunden", "45 Sekunden", "über 1 Minute"],
+    correct:  0   // ANPASSEN
+  },
+  {
+    question: "Wie viele A4-Blätter braucht es, um Alain von Kopf bis Fuss in der Länge abzudecken?",
+    answers:  ["5", "6", "7", "9"],
+    correct:  1   // ANPASSEN (hochkant 29,7 cm pro Blatt, quer 21 cm)
+  },
+  {
+    question: "Wer würde am ehesten eine Sitzung zur Reduktion von Sitzungen organisieren?",
+    answers:  ["Alain", "Robin", "Jael", "Ushi"],
+    correct:  0   // ANPASSEN
+  },
+
+  // ----- Allgemeinwissen -----
+  {
+    question: "Wie viele Beine haben neun Rentiere zusammen?",
+    answers:  ["27", "32", "36", "40"],
+    correct:  2
+  },
+  {
+    question: "Wie viele Geschenke bekommt man insgesamt im Lied «The Twelve Days of Christmas», wenn alle täglich wiederholten Geschenke mitgezählt werden?",
+    answers:  ["78", "144", "300", "364"],
+    correct:  3
+  },
+  {
+    question: "Wenn vier Jobcoaches vier Geschenke in vier Minuten einpacken, wie lange brauchen acht Jobcoaches für acht Geschenke bei gleichem Tempo?",
+    answers:  ["2 Minuten", "4 Minuten", "8 Minuten", "16 Minuten"],
+    correct:  1
+  },
+  {
+    question: "Was ist flächenmässig grösser: Russland oder die gesamte Oberfläche von Pluto?",
+    answers:  ["Russland", "Pluto", "Beide gleich gross", "Russland, um mehr als das Doppelte"],
+    correct:  1   // Pluto ca. 17,7 Mio. km², Russland ca. 17,1 Mio. km²
+  },
+  {
+    question: "Welche Aktivität fand nachweislich zuerst auf dem Mond statt?",
+    answers:  ["Golf spielen", "Auto fahren", "Fangen spielen", "Hammer und Feder fallen lassen"],
+    correct:  0   // Golf: Apollo 14 (Feb. 1971), Auto und Hammer/Feder: Apollo 15 (Juli/Aug. 1971)
+  }
+];
+</script>
+
+<style>
+/* =====================================================================
+   DESIGN
+   Bühne: tiefes Nachtblau, darauf die vier Antwortfarben als einzige
+   kräftige Akzente. Alles gross, kontrastreich, beamertauglich.
+   ===================================================================== */
+:root {
+  --stage:   #16153F;
+  --paper:   #FFFFFF;
+  --ink:     #14122E;
+  --red:     #E4344A;
+  --blue:    #2F6FE0;
+  --yellow:  #F5B700;
+  --green:   #23A55A;
+  --muted:   #B9B6E8;
+  --shadow:  #08071C;   /* getöntes Fast-Schwarz statt reinem Schwarz */
+
+  --r-card: 1.2rem;     /* Karten, Kacheln, Bilder */
+  --r-btn:  .8rem;      /* Knöpfe und kleine Flächen */
+
+  --slot-h: 22vh;   /* Höhe der Zone, in die der Countdown am Schluss rückt */
+
+  --font: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: var(--stage);
+  color: var(--paper);
+  font-family: var(--font);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+}
+
+/* Grosse, ruhige Formen im Hintergrund */
+.backdrop { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+.backdrop svg { position: absolute; opacity: .07; }
+.backdrop .b1 { width: 46vmax; left: -12vmax; top: -10vmax; transform: rotate(-12deg); }
+.backdrop .b2 { width: 34vmax; right: -8vmax; top: 8vmax; transform: rotate(18deg); }
+.backdrop .b3 { width: 30vmax; left: 18vmax; bottom: -16vmax; }
+.backdrop .b4 { width: 26vmax; right: 6vmax; bottom: -6vmax; transform: rotate(9deg); }
+
+/* ---------- Screens ---------- */
+.screen {
+  position: fixed; inset: 0; z-index: 1;
+  display: flex; flex-direction: column;
+  opacity: 0; visibility: hidden;
+  transition: opacity .35s var(--ease-out), visibility 0s linear .35s;
+}
+.screen.active {
+  opacity: 1; visibility: visible;
+  transition: opacity .35s var(--ease-out), visibility 0s;
+}
+
+/* ---------- Start (gleiche Bauweise wie die Erklärseiten der Runden) ---------- */
+#screen-start { align-items: center; justify-content: safe center; gap: 4vh; padding: 4vh 6vw; overflow-y: auto; }
+#screen-start .r2-layout { align-items: center; }
+#screen-start.active .r2-layout { animation: rise .6s var(--ease-out) both; }
+.rule-name { display: block; font-weight: 800; }
+.rule-detail { display: block; color: var(--muted); font-weight: 600; font-size: .78em; margin-top: .15em; }
+.start-bottom { display: grid; justify-items: center; gap: 1.6vh; width: 100%; }
+
+.team-form {
+  display: flex; gap: 1.2vw; align-items: stretch;
+  width: min(100%, 1000px);
+  background: var(--paper); padding: .6rem; border-radius: var(--r-card);
+  box-shadow: 0 .8rem 0 rgba(8,7,28,.35);
+}
+.team-form label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.team-form input {
+  flex: 1; min-width: 0;
+  border: 0; outline: none; background: transparent;
+  font: 700 clamp(1.3rem, 2.8vw, 2.6rem)/1 var(--font);
+  color: var(--ink); padding: .5em .6em;
+}
+.team-form input::placeholder { color: #8C89B3; font-weight: 500; }
+
+.btn {
+  font: 800 clamp(1.2rem, 2.4vw, 2.2rem)/1 var(--font);
+  border: 0; border-radius: var(--r-btn); cursor: pointer;
+  padding: .7em 1.3em; color: #fff; background: var(--ink);
+  box-shadow: 0 .3rem 0 var(--shadow);
+  transition: transform .12s var(--ease-out), background .2s, box-shadow .12s;
+}
+.btn:hover:not(:disabled) { background: #2A2770; }
+.btn:active:not(:disabled) { transform: translateY(.25rem); box-shadow: 0 .05rem 0 var(--shadow); }
+.btn:disabled { background: #D9D7EE; color: #8C89B3; box-shadow: none; cursor: not-allowed; }
+.btn:focus-visible, .tile:focus-visible, .team-form input:focus-visible {
+  outline: .3rem solid var(--yellow); outline-offset: .3rem;
+}
+
+.start-hint { color: var(--muted); font-size: clamp(1rem, 1.4vw, 1.35rem); max-width: 60ch; line-height: 1.45; text-align: center; }
+.music-status { color: var(--muted); font-size: clamp(.85rem, 1.1vw, 1.05rem); opacity: .8; }
+
+/* ---------- Spielbildschirm ---------- */
+#screen-play { padding-bottom: 3vh; }
+
+.topbar {
+  display: flex; justify-content: space-between; align-items: center; gap: 2vw;
+  padding: 2.2vh 3vw 0;
+  font-size: clamp(1rem, 1.7vw, 1.7rem); font-weight: 700;
+}
+.topbar .left { display: flex; gap: 1vw; align-items: center; }
+.pill { background: rgba(255,255,255,.12); padding: .35em .85em; border-radius: 99px; }
+
+/* Platzhalter oben rechts: hier sitzt der Countdown, solange mehr als 30 s übrig sind */
+#clock-home { width: clamp(150px, 15vw, 250px); height: clamp(54px, 8vh, 92px); }
+
+.question-box {
+  margin: 2vh 3vw 0;
+  background: var(--paper); color: var(--ink);
+  border-radius: 1.2rem; padding: 2.2vh 2.5vw;
+  font-weight: 800; text-align: center;
+  font-size: clamp(1.4rem, 3.4vw, 3.8rem);
+  line-height: 1.12; letter-spacing: -0.015em;
+  text-wrap: balance;
+  box-shadow: 0 .7rem 0 rgba(0,0,0,.25);
+}
+#screen-play.enter .question-box { animation: rise .45s var(--ease-out) both; }
+
+/* Zone für den Countdown in der Schlussphase: wächst von 0 auf --slot-h */
+#slot { display: grid; grid-template-rows: 0fr; flex: none; transition: grid-template-rows .7s var(--ease-out); }
+#slot > div { min-height: 0; overflow: hidden; }
+#slot > div > div { height: var(--slot-h); }
+body.final #slot { grid-template-rows: 1fr; }
+
+.stage { position: relative; flex: 1; margin: 2.5vh 3vw 0; min-height: 0; }
+body.final .stage { margin-top: 0; }
+
+.tiles {
+  position: absolute; inset: 0;
+  display: grid; gap: 1.6vmin;
+  grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+}
+.tile {
+  position: relative;
+  display: flex; align-items: center; gap: 2.2vw;
+  padding: 2vh 2.4vw;
+  border: 0; border-radius: var(--r-card); cursor: pointer;
+  color: #fff; text-align: left;
+  font: 800 clamp(1.3rem, 3.2vw, 3.8rem)/1.08 var(--font);
+  letter-spacing: -0.01em;
+  box-shadow: 0 .55rem 0 rgba(0,0,0,.28);
+  transition: transform .15s var(--ease-out), box-shadow .15s;
+}
+.tile svg { flex: none; width: clamp(2.2rem, 5.5vmin, 5rem); height: auto; fill: #fff; }
+.tile[data-c="0"] { background: var(--red); }
+.tile[data-c="1"] { background: var(--blue); }
+.tile[data-c="2"] { background: var(--yellow); color: var(--ink); }
+.tile[data-c="2"] svg { fill: var(--ink); }
+.tile[data-c="3"] { background: var(--green); }
+.tile:hover:not(:disabled) { transform: translateY(-.25rem); }
+.tile:active:not(:disabled) { transform: translateY(.3rem); box-shadow: 0 .15rem 0 rgba(0,0,0,.28); }
+.tile:disabled { cursor: default; }
+#screen-play.enter .tile { animation: pop .35s var(--ease-out) both; }
+#screen-play.enter .tile:nth-child(2) { animation-delay: .04s; }
+#screen-play.enter .tile:nth-child(3) { animation-delay: .08s; }
+#screen-play.enter .tile:nth-child(4) { animation-delay: .12s; }
+
+/* ---------- Sofort-Feedback (liegt über den Antwortfeldern) ---------- */
+#feedback {
+  position: absolute; inset: 0; z-index: 2;
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3vh; padding: 3vh 3vw;
+  background: var(--shadow); border-radius: var(--r-card);
+}
+#feedback.show { display: flex; animation: fade .2s ease-out both; }
+.verdict {
+  display: flex; align-items: center; gap: .5em;
+  font-weight: 800; font-size: clamp(1.8rem, 4.6vw, 5rem); letter-spacing: -0.02em;
+}
+.verdict .badge {
+  width: 1.3em; height: 1.3em; border-radius: .3em;
+  display: grid; place-items: center; font-size: .8em; color: #fff;
+}
+.verdict.ok .badge  { background: var(--green); }
+.verdict.bad .badge { background: var(--red); }
+.verdict.ok  { color: #5BE08F; }
+.verdict.bad { color: #FF7A8A; }
+
+.fb-answer {
+  display: flex; align-items: center; gap: 2.5vw;
+  padding: 3vh 3.5vw; border-radius: var(--r-card);
+  font-weight: 800; font-size: clamp(2rem, 5.6vw, 6.5rem);
+  line-height: 1.02; letter-spacing: -0.025em;
+  max-width: 100%;
+}
+.fb-answer svg { flex: none; width: clamp(2.6rem, 8vmin, 7rem); height: auto; fill: currentColor; }
+#feedback.show .fb-answer { animation: zoomIn .65s var(--ease-out) both .1s; }
+
+/* ---------- Countdown ---------- */
+#clock {
+  position: fixed; z-index: 5;
+  display: none; place-items: center;
+  background: var(--paper); color: var(--ink);
+  border-radius: 99px;
+  font-weight: 800; font-variant-numeric: tabular-nums;
+  font-size: clamp(1.6rem, 4.2vh, 3.2rem);
+  box-shadow: 0 .45rem 0 rgba(0,0,0,.3);
+  transition:
+    left .7s var(--ease-out), top .7s var(--ease-out),
+    width .7s var(--ease-out), height .7s var(--ease-out),
+    font-size .7s var(--ease-out), background .3s, color .3s;
+}
+body.playing #clock { display: grid; }
+body.final #clock { font-size: calc(var(--slot-h) * .46); }
+#clock.urgent { background: var(--red); color: #fff; }
+#clock.urgent span { animation: pulse 1s ease-in-out infinite; }
+
+/* ---------- Ergebnis ---------- */
+#screen-result { overflow-y: auto; padding: 5vh 5vw 6vh; gap: 4vh; }
+.result-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 3vh 4vw;
+}
+.result-team { font-size: clamp(1.4rem, 2.6vw, 2.6rem); font-weight: 700; color: var(--muted); }
+.result-team strong { display: block; color: #fff; font-size: clamp(2.4rem, 6vw, 6.5rem); letter-spacing: -0.03em; line-height: 1; }
+.score {
+  font-weight: 800; line-height: .85; letter-spacing: -0.05em;
+  font-size: clamp(5rem, 16vw, 15rem);
+  font-variant-numeric: tabular-nums;
+}
+.score small { font-size: .32em; letter-spacing: -0.01em; color: var(--muted); }
+#screen-result.active .score { animation: rise .7s var(--ease-out) both .1s; }
+.timer-note { color: var(--muted); font-size: clamp(1rem, 1.4vw, 1.35rem); }
+.timer-note.expired { color: var(--yellow); }
+
+.review { list-style: none; display: grid; gap: 1.2vh; }
+.review li {
+  display: grid; grid-template-columns: 3.2rem 1fr; gap: 1.4vw; align-items: start;
+  background: rgba(255,255,255,.07); border-radius: var(--r-card); padding: 1.6vh 1.6vw;
+}
+.review .mark {
+  width: 3.2rem; height: 3.2rem; border-radius: var(--r-btn);
+  display: grid; place-items: center; font-weight: 800; font-size: 1.6rem;
+}
+.review .ok   .mark { background: var(--green); }
+.review .bad  .mark { background: var(--red); }
+.review .none .mark { background: rgba(255,255,255,.18); }
+.review .q { font-weight: 700; font-size: clamp(1.05rem, 1.6vw, 1.55rem); line-height: 1.3; margin-bottom: .4em; }
+.review .a { color: var(--muted); font-size: clamp(.95rem, 1.3vw, 1.25rem); line-height: 1.5; }
+.review .a b { color: #fff; font-weight: 700; }
+
+.btn-light { background: var(--paper); color: var(--ink); }
+.btn-light:hover:not(:disabled) { background: #E7E5FA; }
+.next-round { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2vh 1.6vw; }
+.auto-note { color: var(--muted); font-size: clamp(1rem, 1.4vw, 1.35rem); }
+
+/* ---------- Runde zwei ---------- */
+#screen-r2intro { align-items: center; justify-content: safe center; gap: 3.5vh; padding: 4vh 6vw; overflow-y: auto; }
+.r2-layout { display: flex; align-items: center; gap: 5vw; width: 100%; max-width: 1500px; }
+.r2-text { flex: 1; min-width: 0; }
+.r2-round { font-size: clamp(1.4rem, 2.6vw, 2.6rem); font-weight: 700; color: var(--yellow); }
+.r2-title {
+  font-weight: 800; font-size: clamp(2.6rem, 6.5vw, 7rem);
+  line-height: .95; letter-spacing: -0.035em; margin: .1em 0 .4em;
+}
+.r2-rules { list-style: none; counter-reset: rule; display: grid; gap: 1.4vh; }
+.r2-rules li {
+  counter-increment: rule;
+  display: grid; grid-template-columns: 1.9em 1fr; gap: .7em; align-items: start;
+  font-size: clamp(1.15rem, 2.1vw, 2.2rem); font-weight: 600; line-height: 1.3;
+}
+.r2-rules li::before {
+  content: counter(rule);
+  display: grid; place-items: center; width: 1.9em; height: 1.9em; border-radius: .45em;
+  font-weight: 800; color: #fff;
+}
+.r2-rules li:nth-child(1)::before { background: var(--red); }
+.r2-rules li:nth-child(2)::before { background: var(--blue); }
+.r2-rules li:nth-child(3)::before { background: var(--yellow); color: var(--ink); }
+.r2-rules li:nth-child(4)::before { background: var(--green); }
+.r2-gif {
+  flex: none; width: clamp(220px, 30vw, 520px); aspect-ratio: 1; object-fit: cover;
+  border-radius: var(--r-card); background: rgba(255,255,255,.08);
+  box-shadow: 0 .8rem 0 rgba(0,0,0,.25);
+}
+.r2-note { color: var(--muted); font-size: clamp(.9rem, 1.2vw, 1.15rem); min-height: 1.2em; }
+#screen-r2intro.active .r2-layout { animation: rise .6s var(--ease-out) both; }
+
+#screen-r2play { padding-bottom: 4vh; }
+.r2-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.5vh; }
+.r2-stage .r2-gif { width: clamp(120px, 18vh, 260px); }
+.r2-clock {
+  font-weight: 800; font-size: clamp(6rem, 28vh, 22rem); line-height: .9;
+  letter-spacing: -0.04em; font-variant-numeric: tabular-nums;
+}
+.r2-clock.warn   { color: var(--yellow); }
+.r2-clock.urgent { color: #FF5A6E; animation: pulse 1s ease-in-out infinite; }
+.r2-reminder { color: var(--muted); font-size: clamp(1.1rem, 2vw, 2rem); font-weight: 600; text-align: center; }
+.r2-actions { display: flex; justify-content: center; }
+
+#screen-r2end { align-items: center; justify-content: center; text-align: center; gap: 3vh; padding: 6vh 6vw; }
+.r2-end-title { font-weight: 800; font-size: clamp(3rem, 9vw, 10rem); letter-spacing: -0.04em; line-height: .95; }
+#screen-r2end.active .r2-end-title { animation: zoomIn .7s var(--ease-out) both; }
+.r2-end-text { font-size: clamp(1.3rem, 2.6vw, 2.6rem); font-weight: 600; max-width: 32ch; line-height: 1.3; }
+.r2-end-quiz { color: var(--muted); font-size: clamp(1rem, 1.6vw, 1.6rem); }
+#screen-r2end .next-round { justify-content: center; }
+
+/* ---------- Runde drei ---------- */
+#screen-r3 { align-items: center; justify-content: safe center; gap: 3.5vh; padding: 4vh 6vw; overflow-y: auto; }
+.r3-layout { display: flex; align-items: center; gap: 6vw; width: 100%; max-width: 1500px; }
+.r3-time {
+  flex: none; text-align: center;
+  background: rgba(255,255,255,.08); border-radius: var(--r-card); padding: 3vh 3vw;
+}
+.r3-time-label { font-size: clamp(1.1rem, 2vw, 2rem); font-weight: 700; max-width: 16ch; margin: 0 auto; line-height: 1.25; }
+.r3-time .r2-clock { font-size: clamp(4.5rem, 19vh, 14rem); margin: .1em 0 .08em; }
+.r3-time-sub { color: var(--muted); font-size: clamp(.95rem, 1.4vw, 1.35rem); max-width: 22ch; margin: 0 auto; line-height: 1.35; }
+#screen-r3.active .r3-layout { animation: rise .6s var(--ease-out) both; }
+
+.r3-side { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2.5vh; }
+.r3-gif { image-rendering: pixelated; width: clamp(120px, 24vh, 280px); }
+
+/* ---------- Punkte-Hinweise und Zähler ---------- */
+.points-note {
+  font-size: clamp(1rem, 1.5vw, 1.6rem); font-weight: 600; line-height: 1.35;
+  color: var(--muted); margin-top: 2vh; max-width: 46ch;
+}
+.points-note b { color: var(--yellow); font-weight: 800; }
+.counter {
+  display: flex; align-items: center; justify-content: center; gap: 1.2vw;
+  font-size: clamp(1.1rem, 2vw, 2rem); font-weight: 700;
+}
+.counter-btn {
+  width: 2.4em; height: 2.4em; border-radius: 50%; border: 0; cursor: pointer;
+  font: 800 1em/1 var(--font); background: rgba(255,255,255,.14); color: #fff;
+  transition: transform .12s var(--ease-out), background .2s;
+}
+.counter-btn:hover { background: rgba(255,255,255,.24); }
+.counter-btn:active { transform: scale(.92); }
+.counter-btn.plus { background: var(--green); }
+.counter-btn.plus:hover { background: #2BBE69; }
+.counter-btn:focus-visible { outline: .25rem solid var(--yellow); outline-offset: .25rem; }
+.counter-value {
+  min-width: 2ch; text-align: center; font-size: 1.9em; font-weight: 800;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.03em;
+}
+.r2-points { font-size: clamp(1.1rem, 2vw, 2rem); font-weight: 700; color: var(--yellow); }
+
+/* ---------- Runde drei: gelöste Knobelspiele eintragen ---------- */
+#screen-r3score { align-items: center; justify-content: center; text-align: center; gap: 4vh; padding: 6vh 6vw; }
+#screen-r3score.active .r2-end-title { animation: zoomIn .7s var(--ease-out) both; }
+.choice-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 2vw; }
+.choice {
+  display: grid; gap: .5vh; justify-items: center; min-width: clamp(8rem, 14vw, 15rem);
+  padding: 3vh 2vw; border: 0; border-radius: var(--r-card); cursor: pointer; color: #fff;
+  font-family: var(--font); box-shadow: 0 .4rem 0 rgba(0,0,0,.35);
+  transition: transform .12s var(--ease-out), box-shadow .12s, filter .2s;
+}
+.choice:hover { filter: brightness(1.08); }
+.choice:active { transform: translateY(.3rem); box-shadow: 0 .1rem 0 rgba(0,0,0,.35); }
+.choice:focus-visible { outline: .3rem solid #fff; outline-offset: .3rem; }
+.choice b { font-size: clamp(4rem, 12vh, 9rem); font-weight: 800; line-height: .9; }
+.choice span { font-size: clamp(1rem, 1.6vw, 1.6rem); font-weight: 700; }
+.choice:nth-child(1) { background: var(--red); }
+.choice:nth-child(2) { background: var(--blue); }
+.choice:nth-child(3) { background: var(--yellow); color: var(--ink); }
+.choice:nth-child(4) { background: var(--green); }
+
+/* ---------- Schluss ---------- */
+#screen-final { align-items: center; justify-content: safe center; text-align: center; gap: 3vh; padding: 4vh 6vw; overflow-y: auto; }
+#f-title { font-size: clamp(2.4rem, 6vw, 6.5rem); }
+#screen-final.active .r2-end-title { animation: zoomIn .7s var(--ease-out) both; }
+.final-board { width: min(100%, 1100px); display: grid; gap: 1.2vh; text-align: left; }
+.final-row {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2vw;
+  background: rgba(255,255,255,.08); border-radius: var(--r-card); padding: 1.8vh 2vw;
+}
+.final-row h3 { font-size: clamp(1.3rem, 2.4vw, 2.5rem); font-weight: 800; letter-spacing: -0.02em; }
+.final-row p { color: var(--muted); font-size: clamp(.95rem, 1.5vw, 1.5rem); font-weight: 600; line-height: 1.35; margin-top: .2em; }
+.final-pts {
+  font-size: clamp(2rem, 4.4vw, 4.6rem); font-weight: 800; letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums; text-align: right; line-height: 1;
+}
+.final-pts small { display: block; font-size: .3em; color: var(--muted); letter-spacing: 0; margin-top: .25em; }
+.final-row.total { background: var(--yellow); color: var(--ink); padding: 2.4vh 2vw; margin-top: .8vh; }
+.final-row.total h3 { font-size: clamp(1.8rem, 3.6vw, 3.8rem); }
+.final-row.total .final-pts { font-size: clamp(3rem, 6.5vw, 7rem); }
+.final-row.total .final-pts small { color: var(--ink); opacity: .7; }
+#screen-final.active .final-row.total { animation: pop .6s var(--ease-out) both .35s; }
+
+/* ---------- Animationen ---------- */
+@keyframes rise   { from { opacity: 0; transform: translateY(3vh) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes pop    { from { opacity: 0; transform: scale(.88); } to { opacity: 1; transform: none; } }
+@keyframes zoomIn { from { opacity: 0; transform: scale(.35); } 65% { opacity: 1; transform: scale(1.06); } to { transform: none; } }
+@keyframes fade   { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pulse  { 50% { transform: scale(1.1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
+}
+
+/* ---------- Schmale Bildschirme ---------- */
+@media (max-width: 700px) {
+  :root { --slot-h: 16vh; }
+  .team-form { flex-direction: column; }
+  .tiles { grid-template-columns: 1fr; grid-template-rows: repeat(4, 1fr); }
+  .tile { font-size: 1.3rem; }
+  .fb-answer { flex-direction: column; text-align: center; }
+  .r2-layout, .r3-layout { flex-direction: column; }
+  .final-row { grid-template-columns: 1fr; }
+  .r3-time { width: 100%; }
+  .r3-time .r2-clock { font-size: 24vw; }
+  .final-pts { text-align: left; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- Hintergrundformen -->
+<div class="backdrop" aria-hidden="true">
+  <svg class="b1" viewBox="0 0 100 100"><polygon points="50,6 96,90 4,90" fill="#fff"/></svg>
+  <svg class="b2" viewBox="0 0 100 100"><polygon points="50,2 98,50 50,98 2,50" fill="#fff"/></svg>
+  <svg class="b3" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#fff"/></svg>
+  <svg class="b4" viewBox="0 0 100 100"><rect x="6" y="6" width="88" height="88" rx="6" fill="#fff"/></svg>
+</div>
+
+<!-- 1. Startbildschirm -->
+<section id="screen-start" class="screen active" aria-labelledby="quiz-title">
+  <div class="r2-layout">
+    <div class="r2-text">
+      <p class="r2-round">Drei Spiele, ein Team</p>
+      <h1 class="r2-title" id="quiz-title"></h1>
+      <ol class="r2-rules" id="start-rules">
+        <li><span><span class="rule-name">Quiz</span><span class="rule-detail" id="rule-quiz"></span></span></li>
+        <li><span><span class="rule-name">Schokokuss-Schleuder</span><span class="rule-detail" id="rule-r2"></span></span></li>
+        <li><span><span class="rule-name">Knobelspiele</span><span class="rule-detail">Löst ein bis zwei Knobelspiele auf dem Tisch.</span></span></li>
+      </ol>
+      <p class="points-note" id="start-points"></p>
+    </div>
+    <div class="r3-time">
+      <p class="r3-time-label">Für die erste Aufgabe habt ihr</p>
+      <div class="r2-clock" id="start-quiztime"></div>
+      <p class="r3-time-sub" id="start-total"></p>
+    </div>
+  </div>
+  <div class="start-bottom">
+    <form class="team-form" id="team-form" autocomplete="off">
+      <label for="team-input">Teamname</label>
+      <input id="team-input" type="text" maxlength="40" placeholder="Wie heisst euer Team?">
+      <button class="btn" id="start-btn" type="submit" disabled>Quiz starten</button>
+    </form>
+    <p class="start-hint" id="start-hint"></p>
+    <p class="music-status" id="music-status">Musik wird geladen …</p>
+  </div>
+</section>
+
+<!-- 2. Spiel: Frage + vier Antworten -->
+<section id="screen-play" class="screen">
+  <div class="topbar">
+    <div class="left">
+      <span class="pill" id="q-counter"></span>
+      <span class="pill" id="q-team"></span>
+    </div>
+    <div id="clock-home" aria-hidden="true"></div>
+  </div>
+  <h2 class="question-box" id="q-text" aria-live="polite"></h2>
+  <div id="slot" aria-hidden="true"><div><div></div></div></div>
+  <div class="stage">
+    <div class="tiles" id="tiles"></div>
+    <div id="feedback" aria-live="assertive">
+      <p class="verdict" id="fb-verdict"></p>
+      <div class="fb-answer" id="fb-answer"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Ergebnis -->
+<section id="screen-result" class="screen">
+  <div class="result-head">
+    <p class="result-team">Team<strong id="r-team"></strong></p>
+    <p class="score" id="r-score" aria-live="polite"></p>
+  </div>
+  <p class="timer-note" id="r-timer"></p>
+  <div class="next-round">
+    <button class="btn btn-light" id="r2-go-btn" type="button">Weiter zu Runde zwei</button>
+    <p class="auto-note" id="r2-auto-note"></p>
+  </div>
+  <ol class="review" id="r-list"></ol>
+</section>
+
+<!-- 4. Runde zwei: Spielregeln -->
+<section id="screen-r2intro" class="screen" aria-labelledby="r2-title">
+  <div class="r2-layout">
+    <div class="r2-text">
+      <p class="r2-round">Spiel zwei von drei</p>
+      <h2 class="r2-title" id="r2-title">Schokokuss-Schleuder</h2>
+      <ol class="r2-rules">
+        <li>Stellt euch nacheinander hinter die Markierung.</li>
+        <li>Jede Person hat drei Schüsse. Danach ist die nächste Person dran.</li>
+        <li>Es geht reihum, bis jede Person einen Schokokuss gewonnen hat.</li>
+        <li id="r2-rule-time"></li>
+      </ol>
+      <p class="points-note" id="r2-points-note"></p>
+    </div>
+    <img class="r2-gif" alt="Animiertes Bild zur Schokokuss-Schleuder">
+  </div>
+  <button class="btn btn-light" id="r2-start-btn" type="button"></button>
+  <p class="r2-note" id="r2-music-note"></p>
+</section>
+
+<!-- 5. Runde zwei: Timer läuft -->
+<section id="screen-r2play" class="screen">
+  <div class="topbar">
+    <span class="pill">Runde zwei: Schokokuss-Schleuder</span>
+    <span class="pill" id="r2-team"></span>
+  </div>
+  <div class="r2-stage">
+    <img class="r2-gif" alt="">
+    <div class="r2-clock" id="r2-clock" role="timer" aria-label="Verbleibende Zeit"></div>
+    <p class="r2-reminder">Drei Schüsse pro Person, dann ist die nächste dran.</p>
+    <div class="counter" data-counter>
+      <span>Gefangene Schokoküsse</span>
+      <button class="counter-btn minus" type="button" data-step="-1" aria-label="Einen Schokokuss weniger">−</button>
+      <span class="counter-value" aria-live="polite">0</span>
+      <button class="counter-btn plus" type="button" data-step="1" aria-label="Einen Schokokuss mehr">+</button>
+    </div>
+  </div>
+  <div class="r2-actions">
+    <button class="btn btn-light" id="r2-done-btn" type="button">Alle haben einen Schokokuss</button>
+  </div>
+</section>
+
+<!-- 6. Schluss -->
+<section id="screen-r2end" class="screen">
+  <h2 class="r2-end-title" id="r2-end-title"></h2>
+  <p class="r2-end-text" id="r2-end-text"></p>
+  <div class="counter" data-counter>
+    <span>Gefangene Schokoküsse</span>
+    <button class="counter-btn minus" type="button" data-step="-1" aria-label="Einen Schokokuss weniger">−</button>
+    <span class="counter-value" aria-live="polite">0</span>
+    <button class="counter-btn plus" type="button" data-step="1" aria-label="Einen Schokokuss mehr">+</button>
+  </div>
+  <p class="r2-points" id="r2-points" aria-live="polite"></p>
+  <div class="next-round">
+    <button class="btn btn-light" id="r3-go-btn" type="button">Weiter zu Runde drei</button>
+    <p class="auto-note" id="r3-auto-note"></p>
+  </div>
+</section>
+
+<!-- 7. Runde drei: Knobelspiele, mit Restzeit der 15 Minuten -->
+<section id="screen-r3" class="screen" aria-labelledby="r3-title">
+  <div class="r3-layout">
+    <div class="r2-text">
+      <p class="r2-round">Spiel drei von drei</p>
+      <h2 class="r2-title" id="r3-title">Knobelspiele</h2>
+      <ol class="r2-rules">
+        <li>Wählt ein bis zwei Knobelspiele auf dem Tisch.</li>
+        <li>Versucht, sie gemeinsam zu lösen.</li>
+        <li>Seid ihr fertig, drückt «Wir sind fertig».</li>
+      </ol>
+      <p class="points-note" id="r3-points-note"></p>
+    </div>
+    <div class="r3-side">
+    <img class="r2-gif r3-gif" id="r3-gif" alt="Pixelbild: Eine Person knobelt am Tisch an einem Holzpuzzle">
+    <div class="r3-time">
+      <p class="r3-time-label">Für die letzte Aufgabe habt ihr noch</p>
+      <div class="r2-clock" id="r3-clock" role="timer" aria-label="Verbleibende Zeit"></div>
+      <p class="r3-time-sub">Die Zeit läuft bereits.</p>
+    </div>
+    </div>
+  </div>
+  <button class="btn btn-light" id="r3-done-btn" type="button">Wir sind fertig</button>
+  <p class="r2-note" id="r3-music-note"></p>
+</section>
+
+<!-- 8. Runde drei: gelöste Knobelspiele eintragen -->
+<section id="screen-r3score" class="screen" aria-labelledby="r3s-title">
+  <h2 class="r2-end-title" id="r3s-title"></h2>
+  <p class="r2-end-text">Wie viele Knobelspiele habt ihr gelöst?</p>
+  <div class="choice-row" id="r3s-choices"></div>
+</section>
+
+<!-- 9. Schluss mit allen Punkten -->
+<section id="screen-final" class="screen">
+  <h2 class="r2-end-title" id="f-title"></h2>
+  <div class="final-board" id="f-board"></div>
+  <button class="btn btn-light" id="restart-btn" type="button">Neues Spiel starten</button>
+</section>
+
+<!-- Countdown: liegt über allem und wandert zwischen Ecke und Mitte -->
+<div id="clock" role="timer" aria-label="Verbleibende Zeit"><span id="clock-text">2:30</span></div>
+
+<script>
+/* =====================================================================
+   SPIELLOGIK
+   ===================================================================== */
+
+const SHAPES = [
+  { name: "Dreieck", color: "var(--red)",    text: "#fff",       svg: '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,8 95,88 5,88"/></svg>' },
+  { name: "Raute",   color: "var(--blue)",   text: "#fff",       svg: '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,2 98,50 50,98 2,50"/></svg>' },
+  { name: "Kreis",   color: "var(--yellow)", text: "var(--ink)", svg: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/></svg>' },
+  { name: "Quadrat", color: "var(--green)",  text: "#fff",       svg: '<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="8" width="84" height="84" rx="6"/></svg>' }
+];
+
+const state = {
+  team: "",
+  index: 0,
+  phase: "start",     // start | question | feedback | result
+  answers: [],        // pro Frage: Index 0 bis 3 oder null (unbeantwortet)
+  started: false,     // schützt vor doppeltem Start
+  ended: false,       // schützt vor doppeltem Spielende
+  final: false,       // Schlussphase (Countdown in der Mitte) aktiv?
+  startTime: 0,
+  endReason: null     // "done" (alle beantwortet) | "time" (Zeit abgelaufen)
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// «1 Punkt» / «3 Punkte»
+function pts(n) { return `${n} ${n === 1 ? "Punkt" : "Punkte"}`; }
+
+const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+// Dauer als Text: «4 Minuten» bei ganzen Minuten, sonst «2:30 Minuten»
+const dur = (s) => (s % 60 === 0 ? `${s / 60} Minute${s === 60 ? "" : "n"}` : `${fmt(s)} Minuten`);
+
+function showScreen(name) {
+  document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+  $("screen-" + name).classList.add("active");
+}
+
+/* ---------- Gesamt-Countdown (2:30) ----------
+   Ein einziges Intervall für das ganze Spiel. Es rechnet immer gegen die
+   feste Endzeit, damit nichts driftet. */
+const Clock = {
+  interval: null,
+  endAt: 0,
+  lastShown: null,
+
+  start() {
+    this.stop();
+    this.endAt = performance.now() + TOTAL_TIME_S * 1000;
+    this.tick();
+    this.interval = setInterval(() => this.tick(), 100);
+  },
+  stop() {
+    clearInterval(this.interval);
+    this.interval = null;
+  },
+  remaining() {
+    return Math.max(0, this.endAt - performance.now());
+  },
+  tick() {
+    const rem = this.remaining();
+    const secs = Math.ceil(rem / 1000);
+
+    if (!state.final && secs <= FINAL_PHASE_S) enterFinalPhase();
+
+    if (secs !== this.lastShown) {
+      this.lastShown = secs;
+      $("clock-text").textContent = state.final ? secs : fmt(secs);
+      $("clock").classList.toggle("urgent", secs <= 10 && secs > 0);
+    }
+    if (rem <= 0) endGame("time");
+  }
+};
+
+/* Countdown an seine Position setzen: Ecke oben rechts oder Mitte */
+function placeClock() {
+  const clock = $("clock");
+  if (!state.final) {
+    const r = $("clock-home").getBoundingClientRect();
+    Object.assign(clock.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+  } else {
+    // Die Zone wächst gerade per CSS auf --slot-h; Zielgrösse daher direkt berechnen
+    const slotH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--slot-h")) / 100 * innerHeight;
+    const size = slotH * 0.92;
+    const top = $("slot").getBoundingClientRect().top + (slotH - size) / 2;
+    Object.assign(clock.style, { left: (innerWidth - size) / 2 + "px", top: top + "px", width: size + "px", height: size + "px" });
+  }
+}
+
+function enterFinalPhase() {
+  state.final = true;
+  document.body.classList.add("final");
+  Clock.lastShown = null;   // sofort im neuen Format (nur Sekunden) anzeigen
+  placeClock();
+}
+
+/* =====================================================================
+   MUSIK (lokale Dateien)
+   Jede Musik startet direkt in einem Klick (sonst blockiert der Browser
+   die Wiedergabe) und läuft in Schleife, bis ihre Runde vorbei ist.
+   ===================================================================== */
+function makeTrack(file, volume, onReady, onMissing) {
+  return {
+    audio: null,
+    ok: true,
+    fadeHandle: null,
+    load() {
+      const a = new Audio();
+      a.loop = true;
+      a.preload = "auto";
+      a.addEventListener("canplay", () => { if (onReady) onReady(); }, { once: true });
+      a.addEventListener("error", () => { this.ok = false; if (onMissing) onMissing(); }, { once: true });
+      a.src = file;
+      this.audio = a;
+    },
+    start() {
+      if (!this.ok) return;
+      this.stopped = false;
+      clearInterval(this.fadeHandle);
+      this.audio.currentTime = 0;
+      this.audio.volume = volume / 100;
+      this.audio.play().catch(() => {
+        // Falls der Browser ohne Klick blockiert: beim nächsten Klick oder Tastendruck nachholen
+        const retry = () => { if (this.audio.paused && !this.stopped) this.audio.play().catch(() => {}); };
+        addEventListener("pointerdown", retry, { once: true });
+        addEventListener("keydown", retry, { once: true });
+      });
+    },
+    stop() {
+      if (!this.ok) return;
+      this.stopped = true;
+      clearInterval(this.fadeHandle);
+      const a = this.audio;
+      this.fadeHandle = setInterval(() => {
+        a.volume = Math.max(0, a.volume - 0.08);
+        if (a.volume <= 0) { clearInterval(this.fadeHandle); a.pause(); }
+      }, 40);
+    }
+  };
+}
+
+const Music = makeTrack(MUSIC_FILE, MUSIC_VOLUME,
+  () => { $("music-status").textContent = "Musik bereit."; },
+  () => { $("music-status").textContent = `Die Musikdatei «${MUSIC_FILE}» wurde nicht gefunden. Das Quiz läuft ohne Musik.`; });
+
+const Music3 = makeTrack(ROUND3_MUSIC_FILE, MUSIC_VOLUME, null,
+  () => { $("r3-music-note").textContent = `Die Musikdatei «${ROUND3_MUSIC_FILE}» wurde nicht gefunden. Die Zeit läuft ohne Musik.`; });
+
+const Music2 = makeTrack(ROUND2_MUSIC_FILE, MUSIC_VOLUME, null,
+  () => { $("r2-music-note").textContent = `Die Musikdatei «${ROUND2_MUSIC_FILE}» wurde nicht gefunden. Der Timer läuft ohne Musik.`; });
+
+/* =====================================================================
+   ABLAUF
+   ===================================================================== */
+
+/* Start */
+function startGame() {
+  if (state.started) return;
+  const name = $("team-input").value.trim();
+  if (!name) return;
+
+  state.started = true;
+  state.team = name;
+  state.answers = new Array(QUESTIONS.length).fill(null);
+  state.startTime = Date.now();
+  Game.start();                        // unsichtbarer 15-Minuten-Timer für alle Runden
+  $("start-btn").disabled = true;
+  $("team-input").disabled = true;
+
+  Music.start();                       // im Klick, damit der Browser die Wiedergabe erlaubt
+  $("q-team").textContent = state.team;
+  showScreen("play");
+  document.body.classList.add("playing");
+  placeClock();
+  Clock.start();
+  showQuestion(0);
+}
+
+/* Frage mit vier Antworten */
+let feedbackTimeout = null;
+
+function showQuestion(i) {
+  if (state.ended) return;
+  state.index = i;
+  state.phase = "question";
+  const q = QUESTIONS[i];
+
+  $("q-counter").textContent = `Frage ${i + 1} von ${QUESTIONS.length}`;
+  $("q-text").textContent = q.question;
+  $("feedback").classList.remove("show");
+  $("tiles").innerHTML = q.answers.map((txt, c) => `
+    <button class="tile" type="button" data-c="${c}" aria-label="${SHAPES[c].name}: ${esc(txt)} (Taste ${c + 1})">
+      ${SHAPES[c].svg}<span>${esc(txt)}</span>
+    </button>`).join("");
+
+  // Einblend-Animation bei jeder Frage neu auslösen
+  const screen = $("screen-play");
+  screen.classList.remove("enter");
+  void screen.offsetWidth;
+  screen.classList.add("enter");
+}
+
+/* Antwort wählen → sofort Richtig/Falsch + richtige Antwort gross */
+function pickAnswer(c) {
+  if (state.phase !== "question" || state.ended) return;
+  const i = state.index;
+  const q = QUESTIONS[i];
+  state.answers[i] = c;
+  state.phase = "feedback";
+  $("tiles").querySelectorAll(".tile").forEach((t) => (t.disabled = true));
+
+  const right = c === q.correct;
+  const v = $("fb-verdict");
+  v.className = "verdict " + (right ? "ok" : "bad");
+  v.innerHTML = right
+    ? '<span class="badge" aria-hidden="true">✓</span>Richtig!'
+    : '<span class="badge" aria-hidden="true">✗</span>Leider falsch. Richtig ist:';
+
+  const k = q.correct;
+  const box = $("fb-answer");
+  box.style.background = SHAPES[k].color;
+  box.style.color = SHAPES[k].text;
+  box.innerHTML = `${SHAPES[k].svg}<span>${esc(q.answers[k])}</span>`;
+
+  const fb = $("feedback");
+  fb.classList.remove("show");
+  void fb.offsetWidth;
+  fb.classList.add("show");
+
+  clearTimeout(feedbackTimeout);
+  feedbackTimeout = setTimeout(() => {
+    if (i + 1 < QUESTIONS.length) showQuestion(i + 1);
+    else endGame("done");
+  }, FEEDBACK_TIME_S * 1000);
+}
+
+/* Spielende: alle Fragen beantwortet oder Zeit abgelaufen */
+function endGame(reason) {
+  if (state.ended) return;
+  state.ended = true;
+  state.endReason = reason;
+  state.phase = "result";
+  Clock.stop();
+  clearTimeout(feedbackTimeout);
+  Music.stop();
+  document.body.classList.remove("playing", "final");
+  showResult();
+}
+
+function showResult() {
+  const answered = state.answers.filter((a) => a !== null).length;
+  const correct = state.answers.filter((a, i) => a === QUESTIONS[i].correct).length;
+  $("r-team").textContent = state.team;
+  $("r-score").innerHTML = `${correct}<small> / ${QUESTIONS.length}</small>`;
+
+  const used = Math.min(TOTAL_TIME_S, Math.round((Date.now() - state.startTime) / 1000));
+  const note = $("r-timer");
+  if (state.endReason === "time") {
+    note.textContent = `Die Zeit von ${fmt(TOTAL_TIME_S)} ist abgelaufen. Beantwortet: ${answered} von ${QUESTIONS.length} Fragen.`;
+    note.classList.add("expired");
+  } else {
+    note.textContent = `Alle Fragen in ${fmt(used)} min beantwortet.`;
+    note.classList.remove("expired");
+  }
+
+  $("r-list").innerHTML = QUESTIONS.map((q, i) => {
+    const a = state.answers[i];
+    const cls = a === null ? "none" : a === q.correct ? "ok" : "bad";
+    const mark = a === null ? "-" : a === q.correct ? "✓" : "✗";
+    const given = a === null ? "keine Antwort" : `${SHAPES[a].name}: ${esc(q.answers[a])}`;
+    return `<li class="${cls}">
+      <span class="mark" aria-hidden="true">${mark}</span>
+      <div>
+        <p class="q">${i + 1}. ${esc(q.question)}</p>
+        <p class="a">Eure Antwort: <b>${given}</b><br>Richtig: <b>${SHAPES[q.correct].name}: ${esc(q.answers[q.correct])}</b></p>
+      </div>
+    </li>`;
+  }).join("");
+
+  showScreen("result");
+  scheduleRound2();
+}
+
+/* =====================================================================
+   RUNDE ZWEI: Schokokuss-Schleuder
+   ===================================================================== */
+const r2 = {
+  phase: "idle",      // idle | intro | running | done
+  autoInterval: null, // Countdown bis zum automatischen Wechsel
+  interval: null,     // 4-Minuten-Timer
+  endAt: 0,
+  startTime: 0,
+  catches: 0,         // gefangene Schokoküsse
+  left: 0             // Restzeit in Sekunden beim Drücken von «Alle haben einen Schokokuss»
+};
+
+/* Punkte Runde zwei */
+function r2TimePoints() {
+  return r2.reason === "done" ? Math.floor(r2.left / ROUND2_SECONDS_PER_POINT) : 0;
+}
+function r2CatchPoints() { return r2.catches * POINTS_PER_CATCH; }
+
+/* Zähler für gefangene Schokoküsse (während und nach Runde zwei) */
+function changeCatches(step) {
+  if (r2.phase !== "running" && r2.phase !== "done") return;
+  if (r3.phase !== "idle") return;              // nach Runde zwei nicht mehr änderbar
+  r2.catches = Math.max(0, r2.catches + step);
+  renderCatches();
+  if (r2.phase === "done") scheduleRound3();     // wer korrigiert, bekommt wieder die volle Wartezeit
+}
+function renderCatches() {
+  document.querySelectorAll("[data-counter] .counter-value").forEach((el) => (el.textContent = r2.catches));
+  if (r2.phase === "done") {
+    const t = r2TimePoints(), c = r2CatchPoints();
+    $("r2-points").textContent = r2.reason === "done"
+      ? `Runde zwei: ${pts(t)} für die Restzeit und ${pts(c)} für gefangene Schokoküsse, zusammen ${pts(t + c)}.`
+      : `Runde zwei: ${pts(c)} für gefangene Schokoküsse.`;
+  }
+}
+
+/* Nach dem Quiz-Ergebnis automatisch weiter (oder per Knopf sofort) */
+function scheduleRound2() {
+  clearInterval(r2.autoInterval);
+  const end = performance.now() + RESULT_TO_ROUND2_S * 1000;
+  const tick = () => {
+    const s = Math.ceil((end - performance.now()) / 1000);
+    if (s <= 0) { showRound2Intro(); return; }
+    $("r2-auto-note").textContent = `Runde zwei startet automatisch in ${s} s.`;
+  };
+  tick();
+  r2.autoInterval = setInterval(tick, 200);
+}
+
+function showRound2Intro() {
+  if (r2.phase !== "idle") return;
+  clearInterval(r2.autoInterval);
+  r2.phase = "intro";
+  showScreen("r2intro");
+  $("r2-start-btn").focus();
+}
+
+/* Knopf «Timer starten»: 4 Minuten laufen, Musik spielt */
+function startRound2() {
+  if (r2.phase !== "intro") return;
+  r2.phase = "running";
+  Music2.start();                      // im Klick, damit der Browser die Wiedergabe erlaubt
+  $("r2-team").textContent = state.team;
+  r2.startTime = performance.now();
+  r2.endAt = r2.startTime + ROUND2_TIME_S * 1000;
+  showScreen("r2play");
+
+  const clock = $("r2-clock");
+  let last = null;
+  const tick = () => {
+    const rem = Math.max(0, r2.endAt - performance.now());
+    const s = Math.ceil(rem / 1000);
+    if (s !== last) {
+      last = s;
+      clock.textContent = fmt(s);
+      clock.classList.toggle("warn", s <= 30 && s > 10);
+      clock.classList.toggle("urgent", s <= 10 && s > 0);
+    }
+    if (rem <= 0) endRound2("time");
+  };
+  tick();
+  r2.interval = setInterval(tick, 100);
+}
+
+/* Ende: alle haben einen Schokokuss oder die Zeit ist um */
+function endRound2(reason) {
+  if (r2.phase !== "running") return;
+  r2.phase = "done";
+  clearInterval(r2.interval);
+  Music2.stop();
+
+  const used = Math.min(ROUND2_TIME_S, Math.round((performance.now() - r2.startTime) / 1000));
+  r2.left = Math.max(0, Math.floor((r2.endAt - performance.now()) / 1000));
+  if (reason === "done") {
+    $("r2-end-title").textContent = "Geschafft!";
+    $("r2-end-text").textContent = `Alle haben einen Schokokuss gewonnen, nach ${fmt(used)} Minuten.`;
+  } else {
+    $("r2-end-title").textContent = "Die Zeit ist um.";
+    $("r2-end-text").textContent = `Die ${dur(ROUND2_TIME_S)} sind abgelaufen. Zählt nach, wer schon einen Schokokuss gewonnen hat.`;
+  }
+  r2.reason = reason;
+  r2.used = used;
+  renderCatches();
+  showScreen("r2end");
+  scheduleRound3();
+}
+
+/* =====================================================================
+   GESAMTZEIT (15 Minuten, unsichtbar bis Runde drei)
+   ===================================================================== */
+const Game = {
+  endAt: 0,
+  start() { this.endAt = performance.now() + GAME_TOTAL_S * 1000; },
+  remaining() { return Math.max(0, this.endAt - performance.now()); }
+};
+
+/* =====================================================================
+   RUNDE DREI: Knobelspiele
+   ===================================================================== */
+const r3 = {
+  phase: "idle",      // idle | running | done
+  autoInterval: null,
+  interval: null,
+  reason: null,
+  left: 0,            // Restzeit in Sekunden beim Drücken von «Wir sind fertig»
+  puzzles: null       // gelöste Knobelspiele
+};
+
+function scheduleRound3() {
+  clearInterval(r3.autoInterval);
+  const end = performance.now() + ROUND2_TO_ROUND3_S * 1000;
+  const tick = () => {
+    const s = Math.ceil((end - performance.now()) / 1000);
+    if (s <= 0) { showRound3(); return; }
+    $("r3-auto-note").textContent = `Runde drei startet automatisch in ${s} s.`;
+  };
+  tick();
+  r3.autoInterval = setInterval(tick, 200);
+}
+
+/* Erklärseite mit laufender Restzeit; die Musik startet hier */
+function showRound3() {
+  if (r3.phase !== "idle") return;
+  clearInterval(r3.autoInterval);
+  r3.phase = "running";
+  Music3.start();
+  showScreen("r3");
+
+  const clock = $("r3-clock");
+  let last = null;
+  const tick = () => {
+    const rem = Game.remaining();
+    const s = Math.ceil(rem / 1000);
+    if (s !== last) {
+      last = s;
+      clock.textContent = fmt(s);
+      clock.classList.toggle("warn", s <= 60 && s > 10);
+      clock.classList.toggle("urgent", s <= 10 && s > 0);
+    }
+    if (rem <= 0) endRound3("time");
+  };
+  tick();
+  r3.interval = setInterval(tick, 100);
+}
+
+function endRound3(reason) {
+  if (r3.phase !== "running") return;
+  r3.phase = "done";
+  r3.reason = reason;
+  r3.left = Math.ceil(Game.remaining() / 1000);
+  clearInterval(r3.interval);
+  Music3.stop();
+  $("r3s-title").textContent = reason === "done" ? "Geschafft!" : `Die ${dur(GAME_TOTAL_S)} sind um.`;
+  showScreen("r3score");
+  $("r3s-choices").querySelector(".choice").focus();
+}
+
+function setPuzzles(n) {
+  if (r3.phase !== "done" || r3.puzzles !== null) return;
+  r3.puzzles = n;
+  showFinal();
+}
+
+/* Schlussbildschirm mit den Punkten jeder Runde und dem Total */
+function showFinal() {
+  const correct = state.answers.filter((a, i) => a === QUESTIONS[i].correct).length;
+  const p1 = correct * POINTS_PER_CORRECT;
+  const p2t = r2TimePoints(), p2c = r2CatchPoints(), p2 = p2t + p2c;
+  const p3 = r3.puzzles * POINTS_PER_PUZZLE;
+  const total = p1 + p2 + p3;
+
+  $("f-title").textContent = `Team ${state.team}`;
+
+  const r2detail = r2.reason === "done"
+    ? `Restzeit ${fmt(r2.left)} Minuten: ${pts(p2t)}. ${r2.catches} ${r2.catches === 1 ? "Schokokuss" : "Schokoküsse"} gefangen: ${pts(p2c)}.`
+    : `Zeit abgelaufen, keine Punkte für Restzeit. ${r2.catches} ${r2.catches === 1 ? "Schokokuss" : "Schokoküsse"} gefangen: ${pts(p2c)}.`;
+  const r3detail = `${r3.puzzles} von ${MAX_PUZZLES} Knobelspielen gelöst` +
+    (r3.reason === "done" ? `, fertig mit ${fmt(r3.left)} Minuten Restzeit.` : `, bis die Zeit abgelaufen war.`);
+
+  const row = (title, detail, p, cls = "") => `<div class="final-row ${cls}">
+      <div><h3>${title}</h3>${detail ? `<p>${esc(detail)}</p>` : ""}</div>
+      <div class="final-pts">${p}<small>${p === 1 ? "Punkt" : "Punkte"}</small></div>
+    </div>`;
+
+  $("f-board").innerHTML = [
+    row("Quiz", `${correct} von ${QUESTIONS.length} Fragen richtig.`, p1),
+    row("Runde zwei: Schokokuss-Schleuder", r2detail, p2),
+    row("Runde drei: Knobelspiele", r3detail, p3),
+    row("Total", "", total, "total")
+  ].join("");
+
+  showScreen("final");
+}
+
+/* Konfiguration prüfen (Hinweise in der Browser-Konsole) */
+function validateConfig() {
+  let ok = true;
+  QUESTIONS.forEach((q, i) => {
+    if (!q.question || !Array.isArray(q.answers) || q.answers.length !== 4 || ![0, 1, 2, 3].includes(q.correct)) {
+      console.warn(`Frage ${i + 1} ist unvollständig: Sie braucht einen Fragetext, genau 4 Antworten und correct = 0 bis 3.`);
+      ok = false;
+    }
+  });
+  return ok;
+}
+
+/* Initialisierung */
+document.addEventListener("DOMContentLoaded", () => {
+  document.title = QUIZ_TITLE;
+  $("quiz-title").textContent = QUIZ_TITLE;
+  $("clock-text").textContent = fmt(TOTAL_TIME_S);
+  $("rule-quiz").textContent = `${QUESTIONS.length} Fragen mit je vier Antworten. Der erste Klick zählt.`;
+  $("rule-r2").textContent = "Schiesst so lange, bis jede Person einen Schokokuss gewonnen hat.";
+  $("start-quiztime").textContent = fmt(TOTAL_TIME_S);
+  $("start-total").textContent = `Für alle drei Spiele zusammen habt ihr ${dur(GAME_TOTAL_S)}.`;
+  $("start-points").innerHTML = `In jedem Spiel sammelt ihr Punkte. Am Schluss zählen wir <b>alles zusammen</b>.`;
+  $("start-hint").textContent = "Gebt euren Teamnamen ein. Mit «Quiz starten» beginnt die erste Aufgabe.";
+
+  if (!validateConfig()) {
+    $("start-hint").textContent = "Mindestens eine Frage ist unvollständig. Details stehen in der Browser-Konsole.";
+  }
+
+  const input = $("team-input");
+  input.addEventListener("input", () => {
+    $("start-btn").disabled = state.started || input.value.trim() === "";
+  });
+  $("team-form").addEventListener("submit", (e) => { e.preventDefault(); startGame(); });
+
+  $("tiles").addEventListener("click", (e) => {
+    const t = e.target.closest(".tile");
+    if (t) pickAnswer(Number(t.dataset.c));
+  });
+  document.addEventListener("keydown", (e) => {
+    if (["1", "2", "3", "4"].includes(e.key)) pickAnswer(Number(e.key) - 1);
+    if (e.key === "+") changeCatches(1);
+    if (e.key === "-") changeCatches(-1);
+  });
+  addEventListener("resize", () => { if (state.started && !state.ended) placeClock(); });
+
+  $("restart-btn").addEventListener("click", () => location.reload());
+
+  // Runde zwei
+  $("r2-rule-time").textContent = `Dafür habt ihr als Team ${dur(ROUND2_TIME_S)}.`;
+  $("r2-start-btn").textContent = "Timer starten";
+  document.querySelectorAll(".r2-gif").forEach((img) => {
+    img.addEventListener("error", () => { img.hidden = true; });   // ohne Internet einfach weglassen
+    img.src = ROUND2_GIF;
+  });
+  $("r2-points-note").innerHTML =
+    `Punkte: <b>${pts(POINTS_PER_CATCH)}</b> pro gefangenen Schokokuss. Habt ihr alle vor Ablauf der Zeit einen, gibt es zusätzlich <b>einen Punkt</b> für jede ${ROUND2_SECONDS_PER_POINT} Sekunden, die übrig sind.`;
+  document.querySelectorAll("[data-counter] .counter-btn").forEach((b) =>
+    b.addEventListener("click", () => changeCatches(Number(b.dataset.step))));
+  $("r2-go-btn").addEventListener("click", showRound2Intro);
+  $("r2-start-btn").addEventListener("click", startRound2);
+  $("r2-done-btn").addEventListener("click", () => endRound2("done"));
+
+  // Runde drei
+  $("r3-points-note").innerHTML = `Punkte: <b>${pts(POINTS_PER_PUZZLE)}</b> für jedes gelöste Knobelspiel.`;
+  const r3gif = $("r3-gif");
+  r3gif.addEventListener("error", () => { r3gif.hidden = true; });
+  r3gif.src = ROUND3_GIF;
+  $("r3s-choices").innerHTML = Array.from({ length: MAX_PUZZLES + 1 }, (_, n) =>
+    `<button class="choice" type="button" data-n="${n}"><b>${n}</b><span>${pts(n * POINTS_PER_PUZZLE)}</span></button>`).join("");
+  $("r3s-choices").addEventListener("click", (e) => {
+    const b = e.target.closest(".choice");
+    if (b) setPuzzles(Number(b.dataset.n));
+  });
+  $("r3-go-btn").addEventListener("click", showRound3);
+  $("r3-done-btn").addEventListener("click", () => endRound3("done"));
+
+  Music.load();
+  Music2.load();
+  Music3.load();
+  input.focus();
+});
+</script>
+</body>
+</html>
